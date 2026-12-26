@@ -47,9 +47,17 @@ try {
   const damping = Number((fitted.find((r) => /damping/.test(r[0])) || [])[1]);
   ok("the fit found the damping (0.25)", Math.abs(damping - 0.25) < 1e-3, String(damping));
 
-  // an analysis, written and run in the page
-  await page.locator('.rail-btn:has-text("Analyses"), .rail-btn:has-text("Análises")').first().click();
-  await page.locator(".recipe").filter({ hasText: /Survival of two groups/i }).first().click();
+  // an analysis, written and run in the page. The rail button toggles, and Analyses opens by default.
+  const openPanel = async (name) => {
+    const btn = page.locator(`.rail-btn[title="${name}"]`).first();
+    if ((await btn.getAttribute("aria-pressed")) !== "true") await btn.click();
+    await page.waitForSelector(".panel-body", { timeout: 10000 });
+  };
+  await openPanel(await page.locator(".rail-btn").first().getAttribute("title"));
+  await page.locator(".panel-body .search").fill("Freireich"); // the name is in the text in all three languages
+  await page.waitForFunction(() => document.querySelectorAll(".recipe").length > 0 && document.querySelectorAll(".recipe").length <= 3, { timeout: 10000 });
+  ok("the analyses can be searched", (await page.locator(".recipe").count()) >= 1);
+  await page.locator(".recipe").first().click();
   await page.waitForSelector(".modal");
   await page.locator(".modal-foot .btn.primary").click();
   await page.waitForFunction(() => document.querySelectorAll(".figure-box svg").length >= 2, { timeout: 60000 });
@@ -60,7 +68,7 @@ try {
   ok("the survival numbers are the published ones", /16\.79/.test(text) || /23/.test(text), "");
 
   // the checks of the libraries themselves, run in the browser
-  await page.locator('.rail-btn:has-text("Checks"), .rail-btn:has-text("Conferências")').first().click();
+  await openPanel(await page.locator(".rail-btn").last().getAttribute("title"));
   await page.locator(".check-list .btn").first().click();
   await page.waitForFunction(() => /ms$/.test(document.querySelector(".check-out pre")?.textContent?.trim() || ""), { timeout: 180000 });
   const checks = await page.locator(".check-out pre").textContent();
