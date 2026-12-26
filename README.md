@@ -9,6 +9,11 @@ Every cell is a piece of one VelloScript program, and the notebook you save is a
 runs in a terminal with `velo run study.velo`. Nothing is uploaded: the compiler, the runtime and the five
 science libraries are in the page, and your data and results stay on your computer.
 
+**[Writing your own experiment](docs/writing-experiments.md)** is the guide: the cell model, enough
+VelloScript for an experiment, bringing your own data in, controls, every core, your own library, checking
+a result against a published number, and one whole experiment from nothing. Every example in it is run by
+`npm test`.
+
 ## What it does
 
 - **A notebook that shares its names.** A `var` a cell changes is seen by the next cell, functions, classes,
@@ -58,7 +63,7 @@ check treats a difference under 1e-12 as noise and fails on anything larger.
 ```bash
 npm install
 npm start           # builds and serves http://localhost:8123
-npm test            # build, then 395 checks: engine, analyses, published values, page, texts
+npm test            # build, then every check: engine, analyses, published values, the guide, page, texts: engine, analyses, published values, page, texts
 ```
 
 `npm run build` writes `dist/`. The first build clones VelloScript's `main` into `vendor/velo-lang`,
@@ -75,7 +80,8 @@ version, and `npm run vendor -- ../velo-lang` to a checkout you already have.
 | `src/data/` | the forty analyses, the example notebooks and the citations |
 | `src/ui/` | the page: editor, figures, outputs, panels, texts |
 | `scripts/` | vendoring VelloScript, generating the catalogue, building, the icon subset |
-| `tests/` | the checks `npm test` runs |
+| `tests/` | the checks `npm test` runs, the guide's examples among them |
+| `docs/` | the guide to writing your own experiment |
 
 ## Licence
 
