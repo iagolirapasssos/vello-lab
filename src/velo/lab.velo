@@ -1,0 +1,431 @@
+# lab.velo — figures, tables, data files and controls for research notebooks.
+#
+# In VelloScript Lab, `use "./lab"` draws under the cell. In the terminal the same program runs with
+# `velo run`, and the figures and tables come out as text.
+use math
+use csv
+
+fn host() = extern js { globalThis.__lab }
+fn need(ok, message: str) { if not ok { throw Error("lab: " + message) } }
+fn numbers(xs, who: str) {
+  let out = list(xs)
+  need(out.every(v => v == nil or v is float), who + " needs a list of numbers")
+  return out
+}
+fn cut(s: str, width: int) -> str = len(s) > width ? s[0:width - 1] + "~" : s + " ".repeat(width - len(s))
+fn cell_text(v, digits) -> str {
+  if v is float and not (v is int) { return digits == nil ? str(float(v.toPrecision(6))) : v.toFixed(digits) }
+  return str(v)
+}
+
+# ============================================================================
+# Showing values
+# ============================================================================
+
+# Shows any value under the cell, with an optional title.
+pub fn show(value, title: str = "") {
+  let h = host()
+  if h != nil { h.show(value, title)
+    return nil }
+  if title != "" { print(title) }
+  print(value)
+}
+
+# Shows a table. rows is a list of maps, or a map of columns such as {dose: [1, 2], effect: [9, 7]}.
+pub fn table(rows, columns = nil, title: str = "", digits = nil) {
+  let data = rows is list ? rows : from_columns(rows)
+  let h = host()
+  if h != nil { h.table(data, columns, title, digits)
+    return nil }
+  if title != "" { print(title) }
+  if len(data) == 0 { return nil }
+  let cols = columns ?? keys(data[0])
+  let widths = cols.map(c => min(24, max([len(str(c))].concat(data.map(r => len(cell_text(r[c], digits)))))))
+  print(join([cut(str(cols[i]), widths[i]) for i in 0..len(cols)], "  "))
+  for r in data { print(join([cut(cell_text(r[cols[i]], digits), widths[i]) for i in 0..len(cols)], "  ")) }
+}
+
+# Turns a map of columns into a list of rows.
+pub fn from_columns(columns) {
+  let names = keys(columns)
+  need(len(names) > 0, "from_columns needs at least one column")
+  let n = len(columns[names[0]])
+  need(names.every(k => len(columns[k]) == n), "from_columns needs columns with the same number of values")
+  let out = []
+  for i in 0..n {
+    let row = {}
+    for k in names { row[k] = columns[k][i] }
+    out.append(row)
+  }
+  return out
+}
+
+# Shows how far a long calculation is.
+pub fn progress(done, total, label: str = "") {
+  let h = host()
+  if h != nil { h.progress(done, total, label) }
+}
+
+# ============================================================================
+# Controls: a value that changes with a slider, a list or a switch under the cell
+# ============================================================================
+
+# A slider. Moving it runs the cell again, and the cells that depend on it.
+pub fn slider(label: str, low: float, high: float, value: float, step: float = 0.0) {
+  need(low < high and value >= low and value <= high, "slider needs low < high, and a value between them")
+  let h = host()
+  if h == nil { return value }
+  return h.control({kind: "slider", label: label, min: low, max: high, value: value, step: step > 0 ? step : (high - low) / 100})
+}
+
+# A list to choose one option from.
+pub fn choice(label: str, options, value = nil) {
+  need(len(options) > 0, "choice needs at least one option")
+  let h = host()
+  if h == nil { return value ?? options[0] }
+  return h.control({kind: "choice", label: label, options: options, value: value ?? options[0]})
+}
+
+# An on/off switch.
+pub fn toggle(label: str, value: bool = false) {
+  let h = host()
+  if h == nil { return value }
+  return h.control({kind: "toggle", label: label, value: value})
+}
+
+# ============================================================================
+# Data files of the workspace
+# ============================================================================
+
+# Reads a text file.
+pub async fn read_text(name: str) -> str {
+  let h = host()
+  if h != nil { return h.read(name) }
+  return extern js { (await import("node:fs")).readFileSync(name, "utf8") }
+}
+
+# Reads a CSV or TSV file as a list of rows. Text that is a number becomes a number; an empty cell becomes nil.
+pub async fn read_csv(name: str, decimal_comma: bool = false) {
+  return parse_table(await read_text(name), decimal_comma)
+}
+
+# The same, for text that is already in the program. It finds out if the columns are split by comma, semicolon or tab.
+pub fn parse_table(text: str, decimal_comma: bool = false) {
+  let clean = text.replace("\u{feff}", "").replace_all("\r\n", "\n").trim()
+  need(clean != "", "the table is empty")
+  let first = clean.split("\n")[0]
+  let tabs = len(first.split("\t"))
+  let semis = len(first.split(";"))
+  let commas = len(first.split(","))
+  let sep = tabs > 1 and tabs >= semis and tabs >= commas ? "\t" : semis > commas ? ";" : ","
+  let cells = split_table(clean, sep)
+  let names = cells[0].map(c => c.trim())
+  need(len(set(names)) == len(names), "two columns of the table have the same name")
+  let out = []
+  for line in cells[1:] {
+    if len(line) == 1 and line[0].trim() == "" { continue }
+    let row = {}
+    for i in 0..len(names) { row[names[i]] = i < len(line) ? value_of(line[i], decimal_comma) : nil }
+    out.append(row)
+  }
+  return out
+}
+fn value_of(raw: str, decimal_comma: bool) {
+  let s = raw.trim()
+  if s == "" or s == "NA" or s == "N/A" { return nil }
+  let t = decimal_comma ? s.replace(",", ".") : s
+  if extern js { /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t) } and not extern js { /^[+-]?0\d/.test(t) } { return float(t) }
+  if s == "true" or s == "TRUE" { return true }
+  if s == "false" or s == "FALSE" { return false }
+  return s
+}
+fn split_table(text: str, sep: str) {
+  let rows = [[]]
+  var now = ""
+  var quoted = false
+  var i = 0
+  let n = len(text)
+  while i < n {
+    let ch = text[i]
+    if quoted {
+      if ch == "\"" and i + 1 < n and text[i + 1] == "\"" { now += "\""
+        i += 1 }
+      else if ch == "\"" { quoted = false }
+      else { now += ch }
+    }
+    else if ch == "\"" and now == "" { quoted = true }
+    else if ch == sep { rows[-1].append(now)
+      now = "" }
+    else if ch == "\n" { rows[-1].append(now)
+      now = ""
+      rows.append([]) }
+    else { now += ch }
+    i += 1
+  }
+  rows[-1].append(now)
+  return rows
+}
+
+# One column of a table, as a list. Rows without a value are left out when skip_empty is true.
+pub fn column(rows, name: str, skip_empty: bool = false) {
+  need(len(rows) > 0, "column needs a table with rows")
+  need(name in rows[0], "there is no column '" + name + "'. The columns are: " + join(keys(rows[0]), ", "))
+  let out = rows.map(r => r[name])
+  return skip_empty ? out.filter(v => v != nil) : out
+}
+
+# Reads sequences in FASTA format: [{name, sequence}].
+pub fn parse_fasta(text: str) {
+  let out = []
+  for line in text.replace_all("\r", "").split("\n") {
+    let s = line.trim()
+    if s == "" or s.starts_with(";") { continue }
+    if s.starts_with(">") { out.append({name: s[1:].trim(), sequence: ""}) }
+    else {
+      if len(out) == 0 { out.append({name: "sequence", sequence: ""}) }
+      out[-1]["sequence"] = out[-1]["sequence"] + s.replace_all(" ", "").upper()
+    }
+  }
+  return out
+}
+pub async fn read_fasta(name: str) = parse_fasta(await read_text(name))
+
+# Saves text in the workspace (or in the folder of the program, in the terminal).
+pub async fn save_text(name: str, text: str) {
+  let h = host()
+  if h != nil { h.write(name, text)
+    return nil }
+  extern js { (await import("node:fs")).writeFileSync(name, text) }
+}
+
+# Saves a table as a CSV file.
+pub async fn save_csv(name: str, rows) {
+  need(len(rows) > 0, "save_csv needs a table with rows")
+  let cols = keys(rows[0])
+  fn q(v) {
+    let s = v == nil ? "" : str(v)
+    return "," in s or "\"" in s or "\n" in s ? "\"" + s.replace_all("\"", "\"\"") + "\"" : s
+  }
+  await save_text(name, join([join(cols.map(q), ",")].concat(rows.map(r => join(cols.map(c => q(r[c])), ","))), "\n") + "\n")
+}
+
+# ============================================================================
+# Figures
+# ============================================================================
+
+# A figure made of layers: lab.figure(...).line(...).points(...).show()
+pub class Figure {
+  spec = {}
+  shown: bool = false
+  fn add(layer) { self.spec["layers"].append(layer)
+    return self }
+  # A curve. y can be a list, or a function of x.
+  fn line(x, y, label: str = "", dash: bool = false) = self.add({type: "line", x: numbers(x, "line"), y: numbers(values_of(x, y), "line"), label: label, dash: dash})
+  # A curve that moves in steps, like a survival curve.
+  fn steps(x, y, label: str = "") = self.add({type: "line", step: true, x: numbers(x, "steps"), y: numbers(y, "steps"), label: label})
+  # Measured points, with optional error bars and names.
+  fn points(x, y, label: str = "", errors = nil, names = nil) = self.add({type: "points", x: numbers(x, "points"), y: numbers(y, "points"), label: label, errors: errors, names: names})
+  # A shaded band between two curves, like a confidence interval.
+  fn band(x, lower, upper, label: str = "", step: bool = false) = self.add({type: "band", x: numbers(x, "band"), lower: numbers(lower, "band"), upper: numbers(upper, "band"), label: label, step: step})
+  # Bars, one for each name.
+  fn bars(names, values, label: str = "", errors = nil) = self.add({type: "bars", names: names.map(n => str(n)), y: numbers(values, "bars"), label: label, errors: errors})
+  # A horizontal or a vertical reference line.
+  fn hline(at: float, label: str = "") = self.add({type: "hline", at: at, label: label})
+  fn vline(at: float, label: str = "") = self.add({type: "vline", at: at, label: label})
+  fn show() {
+    self.shown = true
+    let h = host()
+    if h != nil { h.figure(self.spec)
+      return nil }
+    print("[figure] {self.spec["title"] == "" ? "untitled" : self.spec["title"]}")
+    for l in self.spec["layers"] { print("  {l["type"]} {l["label"] ?? ""} ({l["x"] != nil ? len(l["x"]) : l["y"] != nil ? len(l["y"]) : 1} values)") }
+    return nil
+  }
+  fn to_str() = "Figure({len(self.spec["layers"])} layers)"
+}
+fn values_of(x, y) {
+  if y is fn { return x.map(v => y(v)) }
+  need(len(x) == len(y), "x has {len(x)} values and y has {len(y)}")
+  return y
+}
+
+# Starts a figure. Add layers with .line, .points, .bars, .band, .steps, .hline and .vline, and end with .show().
+pub fn figure(title: str = "", xlabel: str = "", ylabel: str = "", logx: bool = false, logy: bool = false, xrange = nil, yrange = nil) {
+  return Figure({kind: "xy", title: title, xlabel: xlabel, ylabel: ylabel, logx: logx, logy: logy, xrange: xrange, yrange: yrange, layers: []}, false)
+}
+
+# Draws one curve.
+pub fn line(x, y, title: str = "", xlabel: str = "", ylabel: str = "", label: str = "", logx: bool = false, logy: bool = false) = figure(title, xlabel, ylabel, logx, logy).line(x, y, label).show()
+# Draws points.
+pub fn scatter(x, y, title: str = "", xlabel: str = "", ylabel: str = "", label: str = "", errors = nil, names = nil, logx: bool = false, logy: bool = false) = figure(title, xlabel, ylabel, logx, logy).points(x, y, label, errors, names).show()
+# Draws bars.
+pub fn bars(names, values, title: str = "", xlabel: str = "", ylabel: str = "", errors = nil) = figure(title, xlabel, ylabel).bars(names, values, "", errors).show()
+
+# Draws a histogram. Without bins, the number comes from the rule of Freedman and Diaconis (1981).
+pub fn histogram(values, bins = nil, title: str = "", xlabel: str = "", ylabel: str = "Count") {
+  let v = sorted(numbers(values, "histogram"))
+  need(len(v) > 1, "histogram needs two or more values")
+  let lo = v[0]
+  let hi = v[-1]
+  need(hi > lo, "histogram: all the values are the same")
+  fn q(p) { let at = p * (len(v) - 1)
+    let i = int(floor(at))
+    return i + 1 < len(v) ? v[i] + (at - i) * (v[i + 1] - v[i]) : v[i] }
+  let width = 2 * (q(0.75) - q(0.25)) / math.pow(len(v), 1.0 / 3)
+  let n = bins ?? int(clamp(width > 0 ? ceil((hi - lo) / width) : 10, 5, 80))
+  let counts = [0 for _ in 0..n]
+  for x in v { let i = min(n - 1, int(floor((x - lo) / (hi - lo) * n)))
+    counts[i] += 1 }
+  let f = figure(title, xlabel, ylabel)
+  f.add({type: "hist", edges: [lo + (hi - lo) * i / n for i in 0..=n], y: counts, label: ""})
+  return f.show()
+}
+
+# Draws a grid of numbers as colours. z is a list of rows.
+pub fn heatmap(z, x = nil, y = nil, title: str = "", xlabel: str = "", ylabel: str = "", zlabel: str = "") {
+  need(len(z) > 0 and z.every(r => len(r) == len(z[0])), "heatmap needs rows of the same length")
+  let f = figure(title, xlabel, ylabel)
+  f.spec["kind"] = "heatmap"
+  f.spec["zlabel"] = zlabel
+  return f.add({type: "heatmap", z: z, x: x, y: y, label: ""}).show()
+}
+
+# ============================================================================
+# Figures of each field
+# ============================================================================
+
+# Survival curves with their 95% bands. curves is a map from the name of each group to a curve of
+# medicine.kaplan_meier.
+pub fn survival(curves, title: str = "", xlabel: str = "Time", ylabel: str = "Survival probability") {
+  let f = figure(title, xlabel, ylabel, yrange: [0.0, 1.0])
+  for name, c in curves {
+    f.band(c.times, c.lower, c.upper, name, step: true)
+    f.steps(c.times, c.survival, name)
+    let cens = [i for i in 0..len(c.times) if c.censored[i] > 0]
+    if len(cens) > 0 { f.add({type: "ticks", x: cens.map(i => c.times[i]), y: cens.map(i => c.survival[i]), label: name}) }
+  }
+  return f.show()
+}
+
+# A forest plot: one line for each study, with its interval, and the pooled estimate as a diamond.
+# studies is a list of {name, estimate, lower, upper}; on a ratio (hazard, odds, risk) use log: true.
+pub fn forest(studies, pooled = nil, title: str = "", xlabel: str = "", log: bool = false, reference = nil) {
+  let f = figure(title, xlabel, "", logx: log)
+  f.spec["kind"] = "forest"
+  f.spec["reference"] = reference ?? (log ? 1.0 : 0.0)
+  return f.add({type: "forest", rows: studies, pooled: pooled, label: ""}).show()
+}
+
+# The curve of a diagnostic test, from medicine.roc_curve.
+pub fn roc(result, title: str = "", label: str = "") {
+  let f = figure(title, "1 - specificity", "Sensitivity", xrange: [0.0, 1.0], yrange: [0.0, 1.0])
+  f.line([0.0, 1.0], [0.0, 1.0], "Chance", dash: true)
+  f.steps(result["fpr"], result["tpr"], label == "" ? "AUC {result["auc"]:.3f}" : "{label}, AUC {result["auc"]:.3f}")
+  return f.show()
+}
+
+# Measured doses and the curve that medicine.dose_response fitted.
+pub fn dose_curve(fit, doses, response, title: str = "", xlabel: str = "Dose", ylabel: str = "Response") {
+  let positive = doses.filter(d => d > 0)
+  let lo = math.log10(min(positive))
+  let hi = math.log10(max(positive))
+  let xs = [math.pow(10, lo + (hi - lo) * i / 120) for i in 0..=120]
+  let f = figure(title, xlabel, ylabel, logx: true)
+  f.line(xs, xs.map(x => fit.at(x)), "Fit")
+  f.points(positive, [response[i] for i in 0..len(doses) if doses[i] > 0], "Measured")
+  f.vline(fit.ic50, "IC50 {fit.ic50:.3g}")
+  return f.show()
+}
+
+# The agreement of two methods, from medicine.bland_altman.
+pub fn agreement(result, title: str = "", xlabel: str = "Mean of the two methods", ylabel: str = "Difference") {
+  let f = figure(title, xlabel, ylabel)
+  f.points(result["averages"], result["differences"])
+  f.hline(result["bias"], "Bias {result["bias"]:.3g}")
+  f.hline(result["lower_limit"], "Lower limit {result["lower_limit"]:.3g}")
+  f.hline(result["upper_limit"], "Upper limit {result["upper_limit"]:.3g}")
+  return f.show()
+}
+
+# A volcano plot of biology.differential_expression: the change of each gene against its evidence.
+pub fn volcano(genes, alpha: float = 0.05, min_fold: float = 1.0, title: str = "") {
+  let up = genes.filter(g => g.significant(alpha, min_fold) and g.log2_fold_change > 0)
+  let down = genes.filter(g => g.significant(alpha, min_fold) and g.log2_fold_change < 0)
+  let rest = genes.filter(g => not g.significant(alpha, min_fold))
+  fn evidence(g) = -math.log10(max(g.qvalue, 1e-300))
+  let f = figure(title, "log2 fold change", "-log10 q")
+  for name, group in {"Not significant": rest, "Up": up, "Down": down} {
+    if len(group) > 0 { f.points(group.map(g => g.log2_fold_change), group.map(evidence), name, names: group.map(g => g.gene)) }
+  }
+  f.hline(-math.log10(alpha), "q = {alpha}")
+  return f.show()
+}
+
+# An evolutionary tree, from biology.upgma or biology.neighbor_joining.
+pub fn tree(root, title: str = "") {
+  fn node(t) = {name: t.name ?? "", length: t.length ?? 0.0, children: t.children.map(c => node(c))}
+  let f = figure(title)
+  f.spec["kind"] = "tree"
+  return f.add({type: "tree", root: node(root), label: ""}).show()
+}
+
+# A network, from biology.network. size is an optional map from node to a number, such as the betweenness.
+pub fn network(net, size = nil, title: str = "") {
+  let names = net.nodes()
+  let edges = []
+  for a in names { for b in list(net.adjacency[a]) { if a < b { edges.append([a, b]) } } }
+  let f = figure(title)
+  f.spec["kind"] = "network"
+  return f.add({type: "network", nodes: names.map(fn(n) = {name: n, size: size == nil ? net.degree(n) : size[n]}), edges: edges, label: ""}).show()
+}
+
+# Two aligned sequences, from biology.align.
+pub fn alignment(result, names = nil, title: str = "") {
+  let f = figure(title)
+  f.spec["kind"] = "alignment"
+  return f.add({type: "alignment", a: result.a, b: result.b, names: names ?? ["1", "2"], score: result.score, identity: result.identity(), label: ""}).show()
+}
+
+# ============================================================================
+# A first look at the data
+# ============================================================================
+
+# Count, mean, standard deviation, quartiles and range of a list of numbers.
+pub fn describe(values) {
+  let v = sorted(numbers(values, "describe").filter(x => x != nil))
+  let n = len(v)
+  need(n > 0, "describe needs at least one number")
+  let mean = sum(v) / n
+  fn q(p) { let at = p * (n - 1)
+    let i = int(floor(at))
+    return i + 1 < n ? v[i] + (at - i) * (v[i + 1] - v[i]) : v[i] }
+  return {n: n, mean: mean, sd: n > 1 ? sqrt(sum(v.map(x => (x - mean) * (x - mean))) / (n - 1)) : nil,
+    min: v[0], q1: q(0.25), median: q(0.5), q3: q(0.75), max: v[-1]}
+}
+
+# describe for every column of numbers of a table.
+pub fn summary(rows, title: str = "") {
+  need(len(rows) > 0, "summary needs a table with rows")
+  let out = []
+  for k in keys(rows[0]) {
+    let v = rows.map(r => r[k]).filter(x => x != nil)
+    if len(v) > 0 and v.every(x => x is float) {
+      let row = {column: k}
+      for a, b in describe(v) { row[a] = b }
+      row["missing"] = len(rows) - len(v)
+      out.append(row)
+    }
+  }
+  return table(out, title: title)
+}
+
+# n values from a to b, both included.
+pub fn linspace(a: float, b: float, n: int = 100) {
+  need(n > 1, "linspace needs two or more values")
+  return [a + (b - a) * i / (n - 1) for i in 0..n]
+}
+# n values from a to b, evenly spread on a logarithmic scale.
+pub fn logspace(a: float, b: float, n: int = 100) {
+  need(a > 0 and b > 0, "logspace needs values above zero")
+  return linspace(math.log(a), math.log(b), n).map(v => math.exp(v))
+}

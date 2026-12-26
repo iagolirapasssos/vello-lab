@@ -1,0 +1,33 @@
+# Checks the Lab against the newest VelloScript, so a change in the language shows up here and not in someone's analysis.
+name: Against the newest VelloScript
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or tag of velo-lang to build against
+        default: main
+
+jobs:
+  newest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Fetch VelloScript
+        run: git clone --depth 1 --branch "${{ inputs.ref || 'main' }}" https://github.com/iagolirapasssos/velo-lang.git /tmp/velo-lang
+      - name: Vendor it and run every check
+        run: |
+          node scripts/vendor.mjs /tmp/velo-lang
+          cat vendor/velo-lang/SOURCE.json
+          npm test
+      - name: Install Chromium
+        run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Run the page in a real browser
+        run: node tests/browser.mjs

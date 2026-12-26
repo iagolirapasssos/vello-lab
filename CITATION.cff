@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+title: VelloScript Lab
+message: If you use the Lab in work you publish, please cite it and the methods' own papers, which the Sources panel lists.
+type: software
+authors:
+  - given-names: Francisco Iago
+    family-names: Lira Passos
+    email: iagolirapassos@gmail.com
+repository-code: https://github.com/iagolirapasssos/vello-lab
+url: https://iagolirapasssos.github.io/vello-lab/
+license: Apache-2.0

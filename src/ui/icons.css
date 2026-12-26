@@ -1,0 +1,8 @@
+/* Only the icons this app shows, cut from Material Symbols Rounded by scripts/icons.py (Apache 2.0). */
+@font-face {
+  font-family: "Material Symbols Rounded";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../static/icons.woff2") format("woff2");
+}

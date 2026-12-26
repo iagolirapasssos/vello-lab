@@ -1,0 +1,11 @@
+{
+  "name": "VelloScript Lab",
+  "short_name": "VelloScript Lab",
+  "description": "A research notebook for physics, mathematics, biology and medicine, written in VelloScript.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f6f4",
+  "theme_color": "#0b4f8a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

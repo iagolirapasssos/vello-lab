@@ -1,0 +1,38 @@
+{
+  "name": "vellolab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "VelloScript Lab: a research notebook for physics, mathematics, biology and medicine, powered by the VelloScript science libraries.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node tests/engine.mjs && node tests/recipes.mjs && node tests/published.mjs && node tests/ui.mjs && node tests/i18n.mjs",
+    "start": "node scripts/build.mjs && node scripts/serve.mjs",
+    "icons": "python3 scripts/icons.py"
+  },
+  "devDependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource-variable/literata": "^6.0.0",
+    "@fontsource/jetbrains-mono": "^6.0.0",
+    "@lezer/highlight": "^1.2.5",
+    "codemirror": "^6.0.2",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
+    "material-symbols": "^0.51.0"
+  },
+  "dependencies": {
+    "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.5.1",
+    "@noble/post-quantum": "^0.8.1"
+  }
+}
