@@ -49,7 +49,9 @@ Three library behaviours the Lab works around, reported upstream and not patched
 `physics.ising_2d`'s own generator repeats, so the Ising analysis runs its own Metropolis sweep;
 `physics.tunneling_probability` returns 1 above the barrier, so that branch is computed in the analysis;
 and `medicine.bland_altman` builds its bias interval from the normal quantile and ignores its `level`
-argument, so the analysis recomputes it with Student's *t*.
+argument, so the analysis recomputes it with Student's *t*. The libraries' own test files compare a few
+values to one unit in the last place, which a browser's arithmetic can miss by a single bit; the browser
+check treats a difference under 1e-12 as noise and fails on anything larger.
 
 ## Running it here
 
