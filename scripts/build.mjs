@@ -33,11 +33,12 @@ for (const f of ["icon.svg", "manifest.webmanifest", "sw.js", "google329f8a729a9
   const text = fs.readFileSync(R("src/static", f), "utf8");
   fs.writeFileSync(path.join(dist, f), text.replaceAll("__VERSION__", `${pkg.version}-${(source.commit || source.version).slice(0, 7)}`));
 }
+for (const f of ["icon-192.png", "icon-512.png", "maskable-512.png", "apple-touch-icon.png"]) fs.copyFileSync(R("src/static", f), path.join(dist, f));
 // one file: the styles, the program and the worker inside the page
 const safe = (s) => s.replace(/<\/(script|style)/gi, "<\\/$1");
 const icon = "data:image/svg+xml," + encodeURIComponent(fs.readFileSync(R("src/static/icon.svg"), "utf8"));
 const one = html
-  .replace(/<link rel="manifest"[^>]*>\s*/, "")
+  .replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>\s*/g, "")
   .replace(/href="icon.svg"/g, () => `href="${icon}"`)
   .replace(/<link rel="stylesheet" href="app.css">/, () => `<style>${safe(read("app.css"))}</style>`)
   .replace(/<script src="app.js"><\/script>/, () => `<script type="text/plain" id="runner-source">${safe(read("runner.js"))}</script>\n<script>${safe(read("app.js"))}</script>`);
