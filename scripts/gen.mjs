@@ -96,7 +96,9 @@ function readLib(name, file) {
   }
   return { name, version: VERSION, intro: intro.join("\n"), items };
 }
-const catalog = ["scipy", "physics", "chemistry", "biology", "medicine"].map((n) => readLib(n, path.join(velo, "libs/science", n + ".velo")));
+// velloscience since VelloScript 1.7.0, scipy before it; `use scipy` works in both
+const NUMERIC = fs.existsSync(path.join(velo, "libs/science/velloscience.velo")) ? "velloscience" : "scipy";
+const catalog = [NUMERIC, "physics", "chemistry", "biology", "medicine"].map((n) => readLib(n, path.join(velo, "libs/science", n + ".velo")));
 catalog.push(readLib("lab", path.join(root, "src/velo/lab.velo")));
 fs.writeFileSync(path.join(gen, "catalog.json"), JSON.stringify(catalog));
 

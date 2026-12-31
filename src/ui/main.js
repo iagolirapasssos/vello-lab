@@ -474,8 +474,8 @@ function insertSnippet(lib, it) {
   const names = knownNames();
   let alias = null;
   for (const [name, d] of names) if (d.kind === "use" && String(d.source).replace(/^\.\//, "") === lib.name) alias = name;
-  const head = alias ? "" : (lib.name === "lab" ? 'use "./lab"\n' : `use ${lib.name} as ${{ scipy: "sp", physics: "ph", chemistry: "chem", biology: "bio", medicine: "med" }[lib.name] || lib.name}\n`);
-  const use = alias || { scipy: "sp", physics: "ph", chemistry: "chem", biology: "bio", medicine: "med", lab: "lab" }[lib.name] || lib.name;
+  const head = alias ? "" : (lib.name === "lab" ? 'use "./lab"\n' : `use ${lib.name} as ${{ scipy: "sp", velloscience: "sp", physics: "ph", chemistry: "chem", biology: "bio", medicine: "med" }[lib.name] || lib.name}\n`);
+  const use = alias || { scipy: "sp", velloscience: "sp", physics: "ph", chemistry: "chem", biology: "bio", medicine: "med", lab: "lab" }[lib.name] || lib.name;
   const call = it.kind === "fn" ? `${use}.${it.name}(${(it.params || []).filter((p) => !p.includes("=")).map((p) => p.split(":")[0].trim()).join(", ")})` : `${use}.${it.name}`;
   addCell("code", app.nb.cells.length, head + call);
 }

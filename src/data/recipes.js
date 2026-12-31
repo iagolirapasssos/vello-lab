@@ -689,7 +689,7 @@ function demoExpression() { // 60 made-up genes, 12 of them changed, always the 
 }
 
 // ---------- writing the cells ----------
-const ALIAS = { physics: "ph", scipy: "sp", chemistry: "chem", biology: "bio", medicine: "med" };
+const ALIAS = { physics: "ph", scipy: "sp", velloscience: "sp", chemistry: "chem", biology: "bio", medicine: "med" };
 export const RECIPE = new Map(RECIPES.map((r) => [r.id, r]));
 /** taken: Map name -> definition of the notebook (kind, source). Returns {uses: [lines], code}. */
 export function writeRecipe(recipe, values, taken = new Map()) {

@@ -33,11 +33,13 @@ if (fs.existsSync(path.join(path.resolve(want), "package.json"))) {
   origin = `github.com/iagolirapasssos/velo-lang#${want}`;
 }
 
-if (!fs.existsSync(path.join(src, "libs/science/scipy.velo")))
+// 1.7.0 renamed the libraries: scipy.velo became velloscience.velo, and `use scipy` still works
+const SCIENCE = ["libs/science/velloscience.velo", "libs/science/scipy.velo"];
+if (!SCIENCE.some((f) => fs.existsSync(path.join(src, f))))
   throw new Error(`this VelloScript (${origin}) has no science libraries (libs/science)`);
 
 fs.rmSync(out, { recursive: true, force: true });
-for (const p of ["src/compiler", "src/runtime", "libs/science", "libs/extra", "libs/qiskit"]) {
+for (const p of ["src/compiler", "src/runtime", "libs/science", "libs/extra", "libs/qiskit", "libs/velloquantum"]) {
   const at = path.join(src, p);
   if (fs.existsSync(at)) fs.cpSync(at, path.join(out, p), { recursive: true });
 }

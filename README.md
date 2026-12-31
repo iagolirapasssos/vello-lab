@@ -50,13 +50,17 @@ certified by standards bodies, not only against the libraries themselves:
 | Escape velocity of the Earth | 11.180 km/s | NASA, 11.186 km/s |
 | Critical temperature of the 2D Ising model | 2.269185 | Onsager 1944 |
 
-Three library behaviours the Lab works around, reported upstream and not patched here:
-`physics.ising_2d`'s own generator repeats, so the Ising analysis runs its own Metropolis sweep;
-`physics.tunneling_probability` returns 1 above the barrier, so that branch is computed in the analysis;
-and `medicine.bland_altman` builds its bias interval from the normal quantile and ignores its `level`
-argument, so the analysis recomputes it with Student's *t*. The libraries' own test files compare a few
-values to one unit in the last place, which a browser's arithmetic can miss by a single bit; the browser
-check treats a difference under 1e-12 as noise and fails on anything larger.
+Three library behaviours the Lab used to work around were fixed upstream in VelloScript 1.7.0, and the
+fixes are checked here against 1.8.0: `physics.ising_2d` now gives 0.957 for the magnetisation at
+T = 1.8, which is Onsager's exact 0.9565; `physics.tunneling_probability` oscillates above the barrier
+instead of returning 1; and `medicine.bland_altman` builds its bias interval from Student's *t* and
+honours its `level` argument, giving −22.05 to 17.81 for the two peak flow meters, as the paper does. The
+Ising and tunnelling analyses still carry their own version of the calculation, which now agrees with the
+library; the agreement analysis recomputes the same interval the library does.
+
+The libraries' own test files compare a few values to one unit in the last place, which a browser's
+arithmetic can miss by a single bit; the browser check treats a difference under 1e-12 as noise and fails
+on anything larger.
 
 ## Running it here
 
@@ -66,9 +70,11 @@ npm start           # builds and serves http://localhost:8123
 npm test            # build, then every check: engine, analyses, published values, the guide, page, texts: engine, analyses, published values, page, texts
 ```
 
-`npm run build` writes `dist/`. The first build clones VelloScript's `main` into `vendor/velo-lang`,
-because the science libraries are not on npm yet; `npm run vendor -- 1.7.0` switches to a published
-version, and `npm run vendor -- ../velo-lang` to a checkout you already have.
+`npm run build` writes `dist/`. The first build clones VelloScript's `main` into `vendor/velo-lang`;
+`npm run vendor -- 1.8.0` builds against a version published on npm instead, and
+`npm run vendor -- ../velo-lang` against a checkout you already have. The weekly workflow *Against the
+newest VelloScript* builds the Lab on `main` and runs every check, so a change in the language shows up
+here and not in someone's analysis.
 `npm run icons` rebuilds the icon font subset (needs Python with `fonttools`).
 
 ## How it is put together
