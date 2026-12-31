@@ -29,7 +29,7 @@ await build({ ...common, entryPoints: { app: R("src/ui/main.js") }, outdir: dist
 const read = (f) => fs.readFileSync(path.join(dist, f), "utf8");
 const html = fs.readFileSync(R("src/index.html"), "utf8");
 fs.writeFileSync(path.join(dist, "index.html"), html);
-for (const f of ["icon.svg", "manifest.webmanifest", "sw.js"]) {
+for (const f of ["icon.svg", "manifest.webmanifest", "sw.js", "google329f8a729a90c0e3.html"]) {
   const text = fs.readFileSync(R("src/static", f), "utf8");
   fs.writeFileSync(path.join(dist, f), text.replaceAll("__VERSION__", `${pkg.version}-${(source.commit || source.version).slice(0, 7)}`));
 }
