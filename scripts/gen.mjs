@@ -21,6 +21,13 @@ fs.mkdirSync(path.join(gen, "libs"), { recursive: true });
 const use = Object.fromEntries(Object.entries(VELO_LIBS).filter(([, p]) => fs.existsSync(path.join(velo, "libs", p))));
 const sources = { "lab/lab.velo": path.join(root, "src/velo/lab.velo") };
 for (const p of Object.values(use)) sources[p] = path.join(velo, "libs", p);
+// and the files that the libraries use but that have no name of their own
+for (const p of Object.keys(sources)) (function follow(p) {
+  for (const [, to] of fs.readFileSync(sources[p], "utf8").matchAll(/^use "(\.[^"]+)"/gm)) {
+    const need = path.posix.join(path.posix.dirname(p), to.replace(/\.velo$/, "") + ".velo"), file = path.join(velo, "libs", need);
+    if (!sources[need] && fs.existsSync(file)) { sources[need] = file; follow(need); }
+  }
+})(p);
 const lines = [];
 for (const [p, file] of Object.entries(sources)) {
   const res = compile(fs.readFileSync(file, "utf8"), { file: p, target: "node", libPath: p, checks: true });
