@@ -44,6 +44,16 @@ for (const p of ["src/compiler", "src/runtime", "libs/science", "libs/extra", "l
   if (fs.existsSync(at)) fs.cpSync(at, path.join(out, p), { recursive: true });
 }
 fs.rmSync(path.join(out, "libs/science/tools"), { recursive: true, force: true });
+// a library may use a file of a folder that the Lab does not carry (since 1.11 velloscience uses two of tightbinding):
+// bring only those files, and the ones that they use
+const files = fs.readdirSync(path.join(out, "libs"), { recursive: true }).filter((f) => f.endsWith(".velo") && !f.endsWith("_test.velo")).map((f) => path.join("libs", f));
+for (const f of files) for (const [, to] of fs.readFileSync(path.join(out, f), "utf8").matchAll(/^use "(\.[^"]+)"/gm)) {
+  const need = path.join(path.dirname(f), to.replace(/\.velo$/, "") + ".velo");
+  if (files.includes(need) || !fs.existsSync(path.join(src, need))) continue;
+  fs.mkdirSync(path.dirname(path.join(out, need)), { recursive: true });
+  fs.copyFileSync(path.join(src, need), path.join(out, need));
+  files.push(need);
+}
 for (const f of ["LICENSE", "NOTICE"]) if (fs.existsSync(path.join(src, f))) fs.copyFileSync(path.join(src, f), path.join(out, f));
 const { version, dependencies } = JSON.parse(fs.readFileSync(path.join(src, "package.json"), "utf8"));
 fs.writeFileSync(path.join(out, "package.json"), JSON.stringify({ name: "velo-lang", version, type: "module", license: "Apache-2.0", dependencies }, null, 2) + "\n");
